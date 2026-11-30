@@ -486,7 +486,8 @@ export function LogWork() {
     if (type === "bug" && d.assign) meta.assignName = devs.find(x => x.id === d.assign)?.name || "";
     if (type === "screen" || type === "revision") meta.send = !!d.send;
     if (proof.length) meta.files = proof;
-    if (urls.length > 1) meta.links = urls.map((u, i) => ({ l: `Link ${i + 1}`, url: /^https?:/.test(u) ? u : `https://${u}` }));
+    // a blog is split into one entry per keyword, title or link below, so it needs no extra links
+    if (urls.length > 1 && type !== "blog") meta.links = urls.map((u, i) => ({ l: `Link ${i + 1}`, url: /^https?:/.test(u) ? u : `https://${u}` }));
     if (type === "tracking") {
       const tools = fd.getAll(`${px}tools`);
       if (!tools.length) return { err: "Tick at least one: GSC, GA4 or GTM" };
@@ -512,7 +513,16 @@ export function LogWork() {
     if (["blog", "poster", ...DESIGN_T].includes(type) && !String(d.url || "").trim() && !proof.length) return { err: "Add the link, or attach a screenshot or video" };
     const url = (u) => (u ? (/^https?:/.test(u) ? u : `https://${u}`) : "");
     let items;
-    if (type === "backlink") {
+    if (type === "blog") {
+      // each keyword added with + is its own blog and counts as one (same for several titles or links)
+      const kws = fd.getAll(`${px}kw`).map(k => String(k).trim()).filter(Boolean);
+      const n = Math.min(50, Math.max(1, kws.length, titles.length, urls.length));
+      items = Array.from({ length: n }, (_, i) => {
+        const m = { ...meta };
+        if (kws.length) m.kw = kws[i] ?? kws[kws.length - 1]; else delete m.kw;
+        return { title: titles[i] ?? titles[0] ?? "", url: url(urls[i] ?? urls[0] ?? ""), meta: m };
+      });
+    } else if (type === "backlink") {
       const U = d.urls.split(/\s*\n\s*/).map(x => x.trim()).filter(Boolean);
       // a sheet / doc / Excel link that lists many backlinks counts as that many
       const n = Math.min(200, Math.max(1, parseInt(d.cnt, 10) || 1));
@@ -542,7 +552,7 @@ export function LogWork() {
     try {
       for (const w of W) { await api("/work", { method: "POST", body: { type, date, refType: refType || "", refId: refId || "", hrs: w.hrs, items: w.items } }); saved++; }
       const n = W.reduce((a, w) => a + w.items.reduce((s, it) => s + (it.meta?.count || 1), 0), 0);
-      toast(type === "backlink" ? `${n} backlink${n > 1 ? "s" : ""} saved` : type === "bug" ? (saved > 1 ? `${saved} bugs sent to the developers` : "Bug sent to the developer") : saved > 1 ? `${saved} pieces of work saved` : `${TY[type].l} saved`);
+      toast(type === "backlink" ? `${n} backlink${n > 1 ? "s" : ""} saved` : type === "blog" ? `${n} blog${n > 1 ? "s" : ""} saved` : type === "bug" ? (saved > 1 ? `${saved} bugs sent to the developers` : "Bug sent to the developer") : saved > 1 ? `${saved} pieces of work saved` : `${TY[type].l} saved`);
       setType(""); setBlocks([{ id: 1, proof: [] }]);
     } catch (ex) {
       toast(saved ? `${saved} saved. Work ${saved + 1}: ${ex.message}` : ex.message);
