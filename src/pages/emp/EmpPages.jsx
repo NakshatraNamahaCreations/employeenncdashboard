@@ -440,6 +440,8 @@ function SendBox() {
 
 // blog written and blog published: one entry (and one count) per keyword
 const PER_KW = ["blog", "blogcontent"];
+// GMB posts and posters: one entry (and one count) per link
+const PER_LINK = ["gmb", "poster"];
 
 // design and video work: a link or an attached file is needed
 const DESIGN_T = ["logo", "vcard", "brochure", "corpvideo", "instavideo", "motion"];
@@ -490,7 +492,7 @@ export function LogWork() {
     if (type === "screen" || type === "revision") meta.send = !!d.send;
     if (proof.length) meta.files = proof;
     // a blog is split into one entry per keyword, title or link below, so it needs no extra links
-    if (urls.length > 1 && !PER_KW.includes(type)) meta.links = urls.map((u, i) => ({ l: `Link ${i + 1}`, url: /^https?:/.test(u) ? u : `https://${u}` }));
+    if (urls.length > 1 && !PER_KW.includes(type) && !PER_LINK.includes(type)) meta.links = urls.map((u, i) => ({ l: `Link ${i + 1}`, url: /^https?:/.test(u) ? u : `https://${u}` }));
     if (type === "tracking") {
       const tools = fd.getAll(`${px}tools`);
       if (!tools.length) return { err: "Tick at least one: GSC, GA4 or GTM" };
@@ -525,6 +527,11 @@ export function LogWork() {
         if (kws.length) m.kw = kws[i] ?? kws[kws.length - 1]; else delete m.kw;
         return { title: titles[i] ?? titles[0] ?? "", url: url(urls[i] ?? urls[0] ?? ""), meta: m };
       });
+    } else if (PER_LINK.includes(type)) {
+      // a GMB post or poster counts once per link box; more headlines or keywords in the same post do not add to the count
+      const head = titles.join(", ");
+      const n = Math.min(50, Math.max(1, urls.length));
+      items = Array.from({ length: n }, (_, i) => ({ title: type === "gmb" ? (head ? `${d.gtype} post: ${head}` : `${d.gtype} post`) : head, url: url(urls[i] ?? ""), meta }));
     } else if (type === "backlink") {
       const U = d.urls.split(/\s*\n\s*/).map(x => x.trim()).filter(Boolean);
       // a sheet / doc / Excel link that lists many backlinks counts as that many
@@ -555,7 +562,7 @@ export function LogWork() {
     try {
       for (const w of W) { await api("/work", { method: "POST", body: { type, date, refType: refType || "", refId: refId || "", hrs: w.hrs, items: w.items } }); saved++; }
       const n = W.reduce((a, w) => a + w.items.reduce((s, it) => s + (it.meta?.count || 1), 0), 0);
-      toast(type === "backlink" ? `${n} backlink${n > 1 ? "s" : ""} saved` : type === "blog" ? `${n} blog${n > 1 ? "s" : ""} saved` : type === "blogcontent" ? `${n} blog content${n > 1 ? "s" : ""} saved` : type === "bug" ? (saved > 1 ? `${saved} bugs sent to the developers` : "Bug sent to the developer") : saved > 1 ? `${saved} pieces of work saved` : `${TY[type].l} saved`);
+      toast(type === "backlink" ? `${n} backlink${n > 1 ? "s" : ""} saved` : type === "blog" ? `${n} blog${n > 1 ? "s" : ""} saved` : type === "blogcontent" ? `${n} blog content${n > 1 ? "s" : ""} saved` : type === "gmb" ? `${n} GMB post${n > 1 ? "s" : ""} saved` : type === "poster" ? `${n} poster${n > 1 ? "s" : ""} saved` : type === "bug" ? (saved > 1 ? `${saved} bugs sent to the developers` : "Bug sent to the developer") : saved > 1 ? `${saved} pieces of work saved` : `${TY[type].l} saved`);
       setType(""); setBlocks([{ id: 1, proof: [] }]);
     } catch (ex) {
       toast(saved ? `${saved} saved. Work ${saved + 1}: ${ex.message}` : ex.message);
