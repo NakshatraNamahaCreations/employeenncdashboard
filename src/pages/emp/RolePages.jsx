@@ -749,13 +749,13 @@ function BugView({ bug, tester, onClose, act, onSeen }) {
     } else toast("Write a comment or change the status");
   };
   return (
-    <Modal title={`${bug.no ? `Bug ${bug.no}${bug.refName ? ` of ${bug.refName}` : ""}` : m.bug} · ${bug.title}`} onClose={onClose}>
+    <Modal title={`${bug.no ? `Bug ${bug.no}` : m.bug} · ${bug.title}`} onClose={onClose}>
       <div className="bug-view">
         <div className="row" style={{ gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
           {bugPill(m.status)}<SeenPill m={m} />{m.sev && <span className={`pill ${m.sev === "High" ? "p-red" : m.sev === "Low" ? "p-gr" : "p-amb"}`}>{m.sev}</span>}
           {m.mins > 0 && <span className="pill p-gr">Time: {fmtMins(m.mins)}</span>}
         </div>
-        <p className="sub" style={{ marginTop: 0 }}>{[bug.refName, m.mod, b4(bug), m.assignName ? `to ${m.assignName}` : "", fd(bug.date)].filter(Boolean).join(" · ")}</p>
+        <p className="sub" style={{ marginTop: 0 }}>{[m.mod, b4(bug), m.assignName ? `to ${m.assignName}` : "", fd(bug.date)].filter(Boolean).join(" · ")}</p>
         <BugText m={m} />
         {bug.url && <a className="url" href={bug.url} target="_blank" rel="noopener noreferrer">{bug.url.replace(/^https?:\/\//, "")}</a>}
         <Files list={m.files} />
@@ -925,6 +925,9 @@ const TEST_TABS = [
   ["done", "Verified", IN(["verified"]), "ok", "Bugs you checked and confirmed as fixed."],
 ];
 
+// The first box: every bug, whatever its status
+const ALL_TAB = ["all", "All bugs", () => true, "all", "Every bug, whatever its status. Newest first."];
+
 // Date filter on the day a bug was raised
 const DATES = [["", "All dates"], ["today", "Today"], ["yday", "Yesterday"], ["7", "Last 7 days"], ["30", "Last 30 days"], ["month", "This month"], ["lmonth", "Last month"], ["custom", "Custom dates…"]];
 function rangeOf(k, f, t) {
@@ -943,6 +946,7 @@ function Bugs() {
   const P = usePortal();
   const tester = hasRole(P.session.user, ["test"]);
   const TABS = tester ? TEST_TABS : DEV_TABS;
+  const BOXES = [ALL_TAB, ...TABS];
   const [tab, setTab] = useState("list");
   const [st, setSt] = useState(TABS[0][0]);
   const [proj, setProj] = useState("");
@@ -972,7 +976,7 @@ function Bugs() {
   const projects = [...new Set(all.map(b => b.refName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const ql = q.trim().toLowerCase();
   const rg = rangeOf(dk, dFrom, dTo);
-  const fnOf = (k) => TABS.find(t => t[0] === k)[2];
+  const fnOf = (k) => BOXES.find(t => t[0] === k)[2];
   const base = all.filter(b => (!proj || b.refName === proj) && (!sev || (b.meta?.sev || "Medium") === sev) && (!rg || (b.date >= rg[0] && b.date <= rg[1]))
     && (!ql || (/^#?\d+$/.test(ql) ? String(b.no) === ql.replace("#", "") : matchesSearch(ql, b.meta?.bug, b.title, b.meta?.desc, b.meta?.steps, b.meta?.exp, b.meta?.mod, b.refName, b.account?.name, b.meta?.assignName))));
   // every project with its bugs, by stage (date and severity filters apply, not the project filter)
@@ -982,7 +986,7 @@ function Bugs() {
     return { p, n: L.length, c };
   }).filter(x => x.n);
   const cnt = (k) => base.filter(b => fnOf(k)(b.meta?.status)).length;
-  const cur = TABS.find(t => t[0] === st) || TABS[0];
+  const cur = BOXES.find(t => t[0] === st) || TABS[0];
   const shown = base.filter(b => cur[2](b.meta?.status)).slice(0, st === "done" ? 40 : 300);
   const filtered = !!(proj || sev || ql || rg);
 
@@ -1002,7 +1006,7 @@ function Bugs() {
       {tester && tab === "send" ? <SendBugs onSent={() => { setTab("list"); setSt("new"); B.reload(); }} /> : (
         <>
           <div className="bg-tiles" role="tablist" aria-label="Bug status">
-            {TABS.map(([k, l, , c]) => (
+            {BOXES.map(([k, l, , c]) => (
               <button key={k} type="button" role="tab" aria-selected={st === k} className={`bg-tile c-${c}${st === k ? " on" : ""}`} onClick={() => setSt(k)}>
                 <span className="n">{B.data == null ? "-" : cnt(k)}</span><span className="l">{l}</span>
               </button>
@@ -1026,6 +1030,9 @@ function Bugs() {
           )}
 
           <div className="bg-filters">
+            <select value={st} onChange={e => setSt(e.target.value)} aria-label="Status" className={st === "all" ? "on" : ""}>
+              {BOXES.map(([k, l]) => <option key={k} value={k}>{l}{B.data == null ? "" : ` (${cnt(k)})`}</option>)}
+            </select>
             <select value={proj} onChange={e => setProj(e.target.value)} aria-label="Project">
               <option value="">All projects</option>
               {projects.map(p => <option key={p} value={p}>{p}</option>)}
