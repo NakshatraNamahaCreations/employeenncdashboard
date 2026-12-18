@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Sun, PlusCircle, FolderKanban, ListTodo, CalendarDays, Bug, LineChart, PenTool, Wallet, MessagesSquare, Users2, History, UserRound,
-  Bell, LogOut, Menu, CheckCheck, ClipboardList, Megaphone, MessageCircle, BadgeCheck, RotateCcw, Info, LogIn, FileText,
+  Bell, LogOut, Menu, CheckCheck, ClipboardList, Megaphone, MessageCircle, BadgeCheck, RotateCcw, Info, LogIn, FileText, Plug,
 } from "lucide-react";
 import { usePortal } from "../auth/store";
 import { roleInfo, initials } from "../roles";
@@ -140,7 +140,8 @@ export function EmpLayout() {
       { to: "/history", label: "My history", ic: History, sub: "Everything you logged, day by day" },
     ]],
     ["Team", [{ to: "/messages", label: "Messages", ic: MessagesSquare, sub: "Chat with your admin", badge: notif.unreadMessages }]],
-    ["Account", [{ to: "/profile", label: "My profile", ic: UserRound, sub: "Your details and password" }]],
+    ["Account", [{ to: "/profile", label: "My profile", ic: UserRound, sub: "Your details and password" },
+      { to: "/claude", label: "Connect Claude", ic: Plug, sub: "Use Claude to log work, plan your day and update bugs" }]],
   ];
   const all = groups.flatMap(g => g[1]);
   const cur = all.find(t => (t.end ? pathname === t.to : pathname.startsWith(t.to))) || all[0];

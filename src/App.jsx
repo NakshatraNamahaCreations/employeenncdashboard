@@ -15,6 +15,7 @@ const Messages = lazy(() => import("./pages/emp/Messages"));
 const Documents = lazy(() => import("./pages/emp/Documents"));
 const MyClients = lazy(() => import("./pages/emp/MyClients"));
 const TeamPlans = lazy(() => import("./pages/emp/TeamPlans"));
+const ConnectClaude = lazy(() => import("./pages/emp/ConnectClaude"));
 const Wait = ({ children }) => <Suspense fallback={<div className="empty">Loading…</div>}>{children}</Suspense>;
 
 // Phones and tablets: the portal is only for computers
@@ -64,6 +65,7 @@ export default function App() {
         <Route path="history" element={<MyHistory />} />
         <Route path="team-plans" element={<Wait><TeamPlans /></Wait>} />
         <Route path="profile" element={<Profile />} />
+        <Route path="claude" element={<Wait><ConnectClaude /></Wait>} />
         <Route path=":rolePage" element={<Wait><RolePage /></Wait>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
