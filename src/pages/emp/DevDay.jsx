@@ -7,6 +7,7 @@ import { EntryLi, SubmitDay, Blocked, TaskRef, PriPill } from "./EmpPages";
 import { ProjectCard } from "./Projects";
 import TodayPlan from "./TodayPlan";
 import { useProjects, byLive } from "./useProjects";
+import { Plus, AlertTriangle, Send, NotebookPen, Clock, BadgeCheck, Bug, FolderKanban, CalendarCheck } from "lucide-react";
 import { today, T, fd, fdw, h1, pct, weekStart, greet, parse, iso, ampm } from "../../util";
 
 // Dashboard for developers (full stack, website, backend, app): projects, fixes, meetings, calendar
@@ -69,8 +70,18 @@ export default function DevDay() {
 
   return (
     <>
-      <h2 className="t">{greet()}, {u.name.split(" ")[0]}<span>.</span></h2>
-      <p className="lead">{fdw(today())} · {R.l}{P.loading ? " · loading…" : ""}</p>
+      <div className="hero">
+        <div className="hero-t">
+          <h2 className="t">{greet()}, {u.name.split(" ")[0]}<span>.</span></h2>
+          <p className="lead">{fdw(today())} · {R.l}{P.loading ? " · loading…" : ""}</p>
+        </div>
+        <div className="hero-a">
+          <button type="button" className="btn w" onClick={() => setModal("block")}><AlertTriangle size={15} /> I&apos;m blocked</button>
+          <Link className="btn" to="/meetings"><NotebookPen size={15} /> Meeting notes</Link>
+          {!rec && <button type="button" className="btn" onClick={() => setModal("submit")}><Send size={15} /> Submit my day</button>}
+          <button type="button" className="btn p" onClick={() => nav("/log")}><Plus size={16} /> Log work</button>
+        </div>
+      </div>
       {rec && <div className="alert ok"><b>Day submitted at {ampm(rec.at)}.</b> {h1(h)} hours and {todayL.length} items sent to Harish. Today's entries are now locked.</div>}
       {bl.map(b => (
         <div key={b._id} className="alert am"><b>You flagged a blocker:</b> {b.text}{b.refName ? ` (${b.refName})` : ""}
@@ -78,21 +89,15 @@ export default function DevDay() {
       ))}
 
       <div className="kpis">
-        <div className="kpi"><span className="l">Hours today</span><span className="v">{h1(h)} <small style={{ fontSize: 14, color: "var(--mut)", fontWeight: 400 }}>of 8</small></span>
+        <div className="kpi"><span className="ki k-blue"><Clock size={17} /></span><span className="l">Hours today</span><span className="v">{h1(h)} <small style={{ fontSize: 14, color: "var(--mut)", fontWeight: 400 }}>of 8</small></span>
           <div className={`bar7 ${h >= 7 ? "ok" : ""}`} style={{ marginTop: 6 }}><i style={{ width: `${pct(h, 8)}%` }} /></div></div>
-        <div className="kpi"><span className="l">Issues fixed</span><span className="v" style={{ color: "var(--ok)" }}>{fixedToday.length}</span><span className="s">today · {fixedWeek.length} this week</span></div>
-        <div className="kpi"><span className="l">Open bugs on me</span><span className="v" style={{ color: openBugs.length ? "var(--red)" : undefined }}>{openBugs.length}</span><span className="s">{openBugs.filter(b => b.meta?.sev === "High").length} high priority</span></div>
-        <div className="kpi"><span className="l">Active projects</span><span className="v">{live.length}</span><span className="s">{projects.length} assigned in the CRM</span></div>
-        <div className="kpi"><span className="l">Last submission</span><span className="v" style={{ fontSize: 18 }}>{last ? (last.date === today() ? "Today" : fd(last.date)) : "-"}</span>
+        <div className="kpi"><span className="ki k-green"><BadgeCheck size={17} /></span><span className="l">Issues fixed</span><span className="v" style={{ color: "var(--ok)" }}>{fixedToday.length}</span><span className="s">today · {fixedWeek.length} this week</span></div>
+        <div className="kpi"><span className="ki k-red"><Bug size={17} /></span><span className="l">Open bugs on me</span><span className="v" style={{ color: openBugs.length ? "var(--red)" : undefined }}>{openBugs.length}</span><span className="s">{openBugs.filter(b => b.meta?.sev === "High").length} high priority</span></div>
+        <div className="kpi"><span className="ki k-violet"><FolderKanban size={17} /></span><span className="l">Active projects</span><span className="v">{live.length}</span><span className="s">{projects.length} assigned in the CRM</span></div>
+        <div className="kpi"><span className="ki k-amber"><CalendarCheck size={17} /></span><span className="l">Last submission</span><span className="v" style={{ fontSize: 18 }}>{last ? (last.date === today() ? "Today" : fd(last.date)) : "-"}</span>
           <span className="s">{last ? `at ${ampm(last.at)}` : "no day submitted yet"}</span></div>
       </div>
 
-      <div className="row" style={{ marginBottom: 16 }}>
-        <button type="button" className="btn p lg" onClick={() => nav("/log")}>+ Log work</button>
-        {!rec && <button type="button" className="btn lg" onClick={() => setModal("submit")}>Submit my day</button>}
-        <button type="button" className="btn w lg" onClick={() => setModal("block")}>I'm blocked</button>
-        <Link className="btn lg" to="/meetings">+ Meeting notes</Link>
-      </div>
 
       <div className="pj-headrow"><h3>My projects</h3><span className="sub">{live.length} active · status from the CRM</span><Link className="btn sm" to="/projects">All projects</Link></div>
       {pj.data == null ? <div className="card"><div className="empty">Loading…</div></div> : pj.data.length ? (

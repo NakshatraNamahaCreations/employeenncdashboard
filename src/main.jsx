@@ -6,6 +6,7 @@ import App from "./App";
 import { ConfirmHost } from "./confirm";
 import "./styles.css";
 import "./styles-v2.css";
+import "./styles-pro.css";
 
 // The mouse wheel over a number box scrolls the page; it never changes the number
 document.addEventListener("wheel", (e) => {

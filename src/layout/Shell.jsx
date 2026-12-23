@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Sun, PlusCircle, FolderKanban, ListTodo, CalendarDays, Bug, LineChart, PenTool, Wallet, MessagesSquare, Users2, History, UserRound,
-  Bell, LogOut, Menu, CheckCheck, ClipboardList, Megaphone, MessageCircle, BadgeCheck, RotateCcw, Info, LogIn, FileText, Plug,
+  Bell, LogOut, Menu, ChevronLeft, ChevronRight, CheckCheck, ClipboardList, Megaphone, MessageCircle, BadgeCheck, RotateCcw, Info, LogIn, FileText, Plug,
 } from "lucide-react";
 import { usePortal } from "../auth/store";
 import { roleInfo, initials } from "../roles";
@@ -42,8 +42,10 @@ function CheckInOut() {
   const first = L[0]?.in, last = [...L].reverse().find(s => s.out)?.out;
   return (
     <>
-      <span className={`cio ${open ? "on" : ""}`} title={L.length ? `Worked ${dur(mins(L))} today` : "Not checked in yet"}>
-        {L.length > 0 && <span className="cio-t">In <b>{hm(first)}</b>{!open && last ? <> · Out <b>{hm(last)}</b></> : null}</span>}
+      <span className={`cio ${open ? "on" : L.length ? "done" : "off"}`} title={L.length ? `Worked ${dur(mins(L))} today` : "Not checked in yet"}>
+        {L.length > 0
+          ? <span className="cio-t">{open ? "Checked in" : "In"} <b>{hm(first)}</b>{!open && last ? <> · Out <b>{hm(last)}</b></> : <span className="cio-d"> · {dur(mins(L))}</span>}</span>
+          : <span className="cio-t">Not checked in</span>}
         {/* one check in and one check out per day; after check out the day is closed */}
         {open
           ? <button type="button" className="btn sm" disabled={busy} onClick={() => go("out")}><LogOut size={14} /> Check out</button>
@@ -146,38 +148,42 @@ export function EmpLayout() {
   const all = groups.flatMap(g => g[1]);
   const cur = all.find(t => (t.end ? pathname === t.to : pathname.startsWith(t.to))) || all[0];
   const close = () => document.body.classList.remove("navopen");
-  // menu button: on a phone it slides the menu in; on a computer it hides or shows the side menu (remembered)
-  const toggleNav = () => {
-    if (window.matchMedia("(max-width: 900px)").matches) { document.body.classList.toggle("navopen"); return; }
-    const hide = document.body.classList.toggle("navhide");
-    try { localStorage.setItem("nnc-nav-hide", hide ? "1" : ""); } catch { /* storage blocked */ }
-  };
-  useEffect(() => {
-    try { if (localStorage.getItem("nnc-nav-hide")) document.body.classList.add("navhide"); } catch { /* storage blocked */ }
-  }, []);
+  // menu button (narrow windows only): slides the menu in
+  const toggleNav = () => document.body.classList.toggle("navopen");
+  // on a computer the side menu shrinks to icons with the round button on its edge (remembered)
+  const [mini, setMini] = useState(() => { try { return localStorage.getItem("nnc-nav-mini") === "1"; } catch { return false; } });
+  const toggleMini = () => setMini(m => { try { localStorage.setItem("nnc-nav-mini", m ? "" : "1"); } catch { /* storage blocked */ } return !m; });
+  useEffect(() => { document.body.classList.remove("navhide"); try { localStorage.removeItem("nnc-nav-hide"); } catch { /* storage blocked */ } }, []);
   const out = async () => {
     if (await confirmBox({ title: "Sign out?", text: "You will need your email and password to sign in again.", ok: "Sign out", danger: true })) { signOut(); nav("/login"); }
   };
   return (
-    <div className="shell">
+    <div className={`shell${mini ? " mini" : ""}`}>
       <aside className="nav">
         <div className="brand"><span className="mk logo"><img src="/nnclogo.png" alt="NNC" /></span><span>Employee Portal<small>Nakshatra Namaha Creations</small></span></div>
-        <NavLink to="/profile" className="me" onClick={close}><span className="av" style={{ background: R.c }}>{initials(u.name)}</span><span><b>{u.name}</b><small>{R.l}</small></span></NavLink>
-        {groups.map(([g, items]) => (
-          <div key={g}>
-            <div className="grp">{g}</div>
-            <nav>{items.map(it => {
-              const Ic = it.ic;
-              return (
-                <NavLink key={it.to} to={it.to} end={it.end} onClick={close}>
-                  <Ic size={17} /> <span>{it.label}</span>{it.badge ? <span className="bd">{it.badge}</span> : null}
-                </NavLink>
-              );
-            })}</nav>
-          </div>
-        ))}
-        <div className="out"><button type="button" onClick={out}><LogOut size={15} /> Sign out</button></div>
+        <div className="nav-scroll">
+          {groups.map(([g, items]) => (
+            <div key={g}>
+              <div className="grp">{g}</div>
+              <nav>{items.map(it => {
+                const Ic = it.ic;
+                return (
+                  <NavLink key={it.to} to={it.to} end={it.end} onClick={close} title={mini ? it.label : it.sub}>
+                    <Ic size={17} strokeWidth={1.9} /> <span>{it.label}</span>{it.badge ? <span className="bd">{it.badge}</span> : null}
+                  </NavLink>
+                );
+              })}</nav>
+            </div>
+          ))}
+        </div>
+        <div className="nav-foot">
+          <NavLink to="/profile" className="me" onClick={close} title="My profile"><span className="av" style={{ background: R.c }}>{initials(u.name)}</span><span><b>{u.name}</b><small>{R.l}</small></span></NavLink>
+          <button type="button" className="nav-out" onClick={out} title="Sign out" aria-label="Sign out"><LogOut size={16} /></button>
+        </div>
       </aside>
+      <button type="button" className="nav-toggle" onClick={toggleMini} aria-label={mini ? "Expand the menu" : "Collapse the menu"} title={mini ? "Expand the menu" : "Collapse the menu"}>
+        {mini ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+      </button>
       <div className="navscrim" onClick={close} />
       <main className="app">
         <div className="bar">
@@ -185,8 +191,9 @@ export function EmpLayout() {
           <div className="bar-t"><b>{cur.label}</b><span className="s">{cur.sub}</span></div>
           <span className="r">
             <CheckInOut />
-            <span className="today">{new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</span>
-            <button type="button" className="iconbtn" aria-label="Messages" onClick={() => nav("/messages")}><MessagesSquare size={18} />{notif.unreadMessages > 0 && <em>{notif.unreadMessages}</em>}</button>
+            <span className="today"><CalendarDays size={14} />{new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}</span>
+            <span className="bar-sep" />
+            <button type="button" className="iconbtn" aria-label="Messages" title="Messages" onClick={() => nav("/messages")}><MessagesSquare size={18} />{notif.unreadMessages > 0 && <em>{notif.unreadMessages}</em>}</button>
             <Bellbox />
             <NavLink to="/profile" className="av sm av-link" style={{ background: R.c }} title={`My profile · ${u.email}`} aria-label="My profile">{initials(u.name)}</NavLink>
           </span>

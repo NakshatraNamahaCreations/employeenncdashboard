@@ -10,7 +10,7 @@ import Modal from "../../Modal";
 import PwInput from "../../PwInput";
 import DevDay from "./DevDay";
 import TodayPlan from "./TodayPlan";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { ArrowLeft, Plus, X, AlertTriangle, Send, Clock, ListChecks, CalendarClock, Briefcase } from "lucide-react";
 import { DayPanel, TypeTiles, TodaySheet, Tips } from "./LogParts";
 import { TY_IC } from "./workIcons";
 import { today, T, fd, fdw, h1, pct, weekStart, monthStart, greet, parse, iso, DOW, ampm } from "../../util";
@@ -162,31 +162,35 @@ function StdDay() {
   const nav = useNavigate();
   return (
     <>
-      <h2 className="t">{greet()}, {u.name.split(" ")[0]}<span>.</span></h2>
-      <p className="lead">{fdw(today())} · {R.l}{P.loading ? " · loading…" : ""}</p>
+      <div className="hero">
+        <div className="hero-t">
+          <h2 className="t">{greet()}, {u.name.split(" ")[0]}<span>.</span></h2>
+          <p className="lead">{fdw(today())} · {R.l}{P.loading ? " · loading…" : ""}</p>
+        </div>
+        <div className="hero-a">
+          <button type="button" className="btn w" onClick={() => setModal("block")}><AlertTriangle size={15} /> I'm blocked</button>
+          {!rec && <button type="button" className="btn" onClick={() => setModal("submit")}><Send size={15} /> Submit my day</button>}
+          <button type="button" className="btn p" onClick={() => nav("/log")}><Plus size={16} /> Log work</button>
+        </div>
+      </div>
       {rec && <div className="alert ok"><b>Day submitted at {ampm(rec.at)}.</b> {h1(h)} hours and {L.length} items sent to Harish. Today's entries are now locked.</div>}
       {bl.map(b => (
         <div key={b._id} className="alert am"><b>You flagged a blocker:</b> {b.text}{b.refName ? ` (${b.refName})` : ""}
           <button type="button" className="btn sm" style={{ marginLeft: "auto" }} onClick={() => P.resolveBlocker(b._id)}>It's sorted now</button></div>
       ))}
       <div className="kpis">
-        <div className="kpi"><span className="l">Hours logged today</span><span className="v">{h1(h)} <small style={{ fontSize: 14, color: "var(--mut)", fontWeight: 400 }}>of 8</small></span>
-          <div className={`bar7 ${h >= 7 ? "ok" : ""}`} style={{ marginTop: 6 }}><i style={{ width: `${pct(h, 8)}%` }} /></div></div>
-        <div className="kpi"><span className="l">Items logged today</span><span className="v">{L.length}</span><span className="s">{L.length ? `last: ${L[0].title.slice(0, 34)}` : "nothing yet"}</span></div>
-        <div className="kpi"><span className="l">Tasks due today</span><span className="v" style={{ color: due.some(t => t.due < today()) ? "var(--red)" : "var(--navy)" }}>{due.length}</span>
-          <span className="s">{due.filter(t => t.due < today()).length ? `${due.filter(t => t.due < today()).length} overdue` : "none overdue"}</span></div>
-        <div className="kpi"><span className="l">{R.pick === "clients" ? "My projects" : R.pick === "projects" ? "My projects" : "Projects"}</span><span className="v">{mine.length}</span><span className="s">assigned in the CRM</span></div>
-      </div>
-      <div className="row" style={{ marginBottom: 16 }}>
-        <button type="button" className="btn p lg" onClick={() => nav("/log")}>+ Log work</button>
-        {!rec && <button type="button" className="btn lg" onClick={() => setModal("submit")}>Submit my day</button>}
-        <button type="button" className="btn w lg" onClick={() => setModal("block")}>I'm blocked</button>
+        <div className="kpi"><span className="ki k-blue"><Clock size={17} /></span><span className="l">Hours logged today</span><span className="v">{h1(h)} <small style={{ fontSize: 14, color: "var(--mut)", fontWeight: 400 }}>of 8</small></span>
+          <div className={`bar7 ${h >= 7 ? "ok" : ""}`} style={{ marginTop: 8 }}><i style={{ width: `${pct(h, 8)}%` }} /></div></div>
+        <div className="kpi"><span className="ki k-violet"><ListChecks size={17} /></span><span className="l">Items logged today</span><span className="v">{L.length}</span><span className="s">{L.length ? `Last: ${L[0].title.slice(0, 34)}` : "Nothing yet"}</span></div>
+        <div className="kpi"><span className="ki k-amber"><CalendarClock size={17} /></span><span className="l">Tasks due today</span><span className="v" style={{ color: due.some(t => t.due < today()) ? "var(--red)" : "var(--navy)" }}>{due.length}</span>
+          <span className="s">{due.filter(t => t.due < today()).length ? `${due.filter(t => t.due < today()).length} overdue` : "None overdue"}</span></div>
+        <div className="kpi"><span className="ki k-green"><Briefcase size={17} /></span><span className="l">{R.pick === "clients" ? "My projects" : R.pick === "projects" ? "My projects" : "Projects"}</span><span className="v">{mine.length}</span><span className="s">Assigned in the CRM</span></div>
       </div>
       <div className="grid2">
         <div>
           <section className="card"><h3>{R.pick === "clients" ? "My projects" : R.pick === "projects" ? "My projects" : "Projects"} <Link className="btn sm r" to={`/${R.page[0]}`}>{R.page[1]}</Link></h3>
             {mine.length ? mine.slice(0, 8).map(x => (
-              <div key={x.id} className="li"><div className="x"><b>{x.name}</b><span className="sub">{x.site || x.stage || ""}</span></div></div>
+              <div key={x.id} className="li"><span className="li-ic">{(x.name || "?")[0].toUpperCase()}</span><div className="x"><b>{x.name}</b><span className="sub">{x.site || x.stage || ""}</span></div></div>
             )) : <div className="empty">Nothing assigned to you yet. Your manager assigns {R.pick || "work"} in the CRM.</div>}
           </section>
           <section className="card"><h3>Logged today <small>{h1(h)} hours</small></h3>
