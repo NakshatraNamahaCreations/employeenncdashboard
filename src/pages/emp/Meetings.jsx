@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Mail, MessageCircle } from "lucide-react";
+import { Mail, MessageCircle, Plus, Search, CalendarDays, CalendarClock, ClipboardPen, Send, ChevronRight, Paperclip, Video } from "lucide-react";
 import { usePortal } from "../../auth/store";
 import { api, upload, fileUrl } from "../../api";
 import { roleInfo } from "../../roles";
@@ -98,6 +98,7 @@ export default function Meetings() {
   const [to, setTo] = useState("");
   const [waTo, setWaTo] = useState("");
   const [q, setQ] = useState("");
+  const [fl, setFl] = useState("all");            // list filter: all, upcoming, pending, sent
   const [tk, setTk] = useState("invite");          // which ready message is filled in
   const [sub, setSub] = useState("");
   const [sending, setSending] = useState(false);
@@ -218,51 +219,81 @@ export default function Meetings() {
   const allSends = P.meetings.flatMap(x => (x.sendLog || []).map(l => ({ ...l, m: x }))).sort((a, b) => new Date(b.at) - new Date(a.at));
   const ms = today().slice(0, 7);
 
-  const shown = L.filter(x => matchesSearch(q, x.title, x.refName, x.where, x.notes, x.momTxt, x.with, fd(x.date), x.date));
+  const FL = {
+    all: ["All", () => true],
+    upcoming: ["Upcoming", x => !isOver(x)],
+    pending: ["Add MOM", x => isOver(x) && !x.momTxt],
+    sent: ["MOM sent", x => !!(x.sentWa || x.sentMail)],
+  };
+  const shown = L.filter(FL[fl][1]).filter(x => matchesSearch(q, x.title, x.refName, x.where, x.notes, x.momTxt, x.with, fd(x.date), x.date));
   const list = (
-    <section className="card"><h3>My meetings <small>{L.length}</small>
-      <input className="r mt-q" type="search" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} aria-label="Search meetings" />
-      <button type="button" className="btn sm p" onClick={() => startNew("")}>+ Schedule a meeting</button></h3>
-      {shown.length ? shown.map(x => (
-        <button key={x._id} type="button" className={`mcard ${mid === x._id ? "on" : ""} ${flash === x._id ? "flash" : ""}`} onClick={() => openM(x._id)}>
-          <b style={{ display: "block", color: "var(--navy)", fontWeight: 600 }}>{x.title}</b>
-          <span className="sub">{x.refName || "Internal"} · {fd(x.date)}{x.time ? `, ${ampm(x.time)}` : ""} · {x.mode}{(x.sendLog || []).length ? ` · sent ${x.sendLog.length}×` : ""}{x.files?.length ? ` · ${x.files.length} document${x.files.length > 1 ? "s" : ""}` : ""}</span>{status(x)}
-        </button>
-      )) : <div className="empty">{L.length ? "No meeting matches." : <>No meetings yet. Tap <b>+ Schedule a meeting</b>.</>}</div>}
+    <section className="card mt-list">
+      <div className="mt-lh">
+        <h3>My meetings <small>{L.length}</small></h3>
+        <label className="mt-search"><Search size={15} /><input type="search" placeholder="Search meetings" value={q} onChange={e => setQ(e.target.value)} aria-label="Search meetings" /></label>
+      </div>
+      <div className="mt-fl" role="tablist" aria-label="Show">{Object.entries(FL).map(([k, [l, fn]]) => (
+        <button key={k} type="button" role="tab" aria-selected={fl === k} className={fl === k ? "on" : ""} onClick={() => setFl(k)}>{l}<i>{L.filter(fn).length}</i></button>
+      ))}</div>
+      {shown.length ? shown.map(x => {
+        const dt = new Date(`${x.date}T00:00:00`);
+        return (
+          <button key={x._id} type="button" className={`mt-row ${flash === x._id ? "flash" : ""} ${x.date === today() ? "today" : ""}`} onClick={() => openM(x._id)}>
+            <span className="mt-d"><b>{dt.getDate()}</b><small>{dt.toLocaleDateString("en-IN", { month: "short" })}</small></span>
+            <span className="mt-x">
+              <b>{x.title}</b>
+              <span className="mt-m">
+                <span>{x.refName || "Internal"}</span>
+                <span><CalendarClock size={13} />{x.date === today() ? "Today" : fd(x.date)}{x.time ? `, ${ampm(x.time)}` : ""}</span>
+                <span><Video size={13} />{x.mode}</span>
+                {x.files?.length ? <span><Paperclip size={13} />{x.files.length}</span> : null}
+                {(x.sendLog || []).length ? <span><Send size={13} />{x.sendLog.length}</span> : null}
+              </span>
+            </span>
+            <span className="mt-st">{status(x)}</span>
+            <ChevronRight size={16} className="mt-go" />
+          </button>
+        );
+      }) : <div className="empty">{L.length ? "No meeting matches." : <>No meetings yet. Use <b>Schedule a meeting</b> above.</>}</div>}
     </section>
   );
 
   const head = (
     <>
       <h2 className="t">Meetings<span>.</span></h2>
-      <p className="lead">First schedule the meeting and send the invite. After the meeting, open it and add the MOM points, documents and photos, then send the minutes of meeting (MOM) on WhatsApp and email.</p>
+      <p className="lead">Schedule meetings, add the MOM points after them, and send the minutes on WhatsApp or email.</p>
     </>
   );
 
+  const STEPS = [
+    [CalendarDays, "Schedule", "Client, topic, date, time and link. Add the email to send the invite."],
+    [ClipboardPen, "Add MOM points", "After the meeting, open it and add short points."],
+    [Paperclip, "Attach", "The MOM document, photos of notes or the whiteboard."],
+    [Send, "Send the minutes", "Check them, then send on WhatsApp or email."],
+  ];
+
   if (!mid) return (
-    <>{head}
-      <div className="kpis">
-        <div className="kpi"><span className="l">Meetings this month</span><span className="v">{L.filter(x => x.date.startsWith(ms)).length}</span><span className="s">{L.length} in total</span></div>
-        <div className="kpi"><span className="l">Upcoming</span><span className="v" style={{ color: "var(--pri)" }}>{L.filter(x => !isOver(x)).length}</span><span className="s">scheduled</span></div>
-        <div className="kpi"><span className="l">MOM points pending</span><span className="v" style={{ color: "var(--red)" }}>{L.filter(x => isOver(x) && !x.momTxt && !hasPoints(x)).length}</span><span className="s">meeting done, add the points</span></div>
-        <div className="kpi"><span className="l">MOM sent</span><span className="v" style={{ color: "var(--ok)" }}>{L.filter(x => x.sentWa || x.sentMail).length}</span><span className="s">{allSends.length} sends recorded</span></div>
+    <>
+      <div className="hero">
+        <div className="hero-t">{head}</div>
+        <div className="hero-a"><button type="button" className="btn p" onClick={() => startNew("")}><Plus size={16} /> Schedule a meeting</button></div>
       </div>
-      <div className="grid2">
-        <div>{list}</div>
-        <div>
-        <section className="card"><h3>Send history <small>WhatsApp and email</small></h3>
-          {allSends.length ? allSends.slice(0, 12).map((l, i) => <SendLi key={i} l={l} m={l.m} onOpen={() => openM(l.m._id)} />) : <div className="empty">Nothing sent yet. Minutes you send on WhatsApp or email are recorded here.</div>}
+      <div className="kpis">
+        <div className="kpi"><span className="ki k-blue"><CalendarDays size={17} /></span><span className="l">Meetings this month</span><span className="v">{L.filter(x => x.date.startsWith(ms)).length}</span><span className="s">{L.length} in total</span></div>
+        <div className="kpi"><span className="ki k-violet"><CalendarClock size={17} /></span><span className="l">Upcoming</span><span className="v">{L.filter(x => !isOver(x)).length}</span><span className="s">scheduled</span></div>
+        <div className="kpi"><span className="ki k-red"><ClipboardPen size={17} /></span><span className="l">MOM points pending</span><span className="v" style={{ color: L.some(x => isOver(x) && !x.momTxt && !hasPoints(x)) ? "var(--red)" : undefined }}>{L.filter(x => isOver(x) && !x.momTxt && !hasPoints(x)).length}</span><span className="s">meeting done, add the points</span></div>
+        <div className="kpi"><span className="ki k-green"><Send size={17} /></span><span className="l">MOM sent</span><span className="v">{L.filter(x => x.sentWa || x.sentMail).length}</span><span className="s">{allSends.length} sends recorded</span></div>
+      </div>
+      <div className="mt-how">{STEPS.map(([icon, t, d], i) => { const Ic = icon; return (
+        <div key={t} className="mt-hw"><span className="mt-sn">{i + 1}</span><span className="mt-si"><Ic size={16} /></span><span><b>{t}</b><small>{d}</small></span></div>
+      ); })}</div>
+      <div className="mt-grid">
+        {list}
+        <section className="card mt-side"><h3>Send history <small>WhatsApp and email</small></h3>
+          {allSends.length ? allSends.slice(0, 12).map((l, i) => <SendLi key={i} l={l} m={l.m} onOpen={() => openM(l.m._id)} />)
+            : <div className="mt-none"><span><MessageCircle size={18} /><Mail size={18} /></span>Nothing sent yet. Minutes you send on WhatsApp or email show here.</div>}
+          <p className="mt-foot">The meeting is added to your timesheet once its MOM points are in.</p>
         </section>
-        <section className="card"><h3>How it works</h3><div className="pad">
-          <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.9 }}>
-            <li><b>Schedule the meeting</b>: client, topic, date, time and link. Add the client's email to send the invite.</li>
-            <li>After the meeting, open it from <b>My meetings</b> and add the <b>MOM points</b>. Short lines are fine.</li>
-            <li>Attach the MOM document, photos of handwritten notes, the whiteboard or screen captures.</li>
-            <li>Tap <b>Save and write the MOM</b>, check it, then send it on WhatsApp or email with the ready template.</li>
-          </ol>
-          <p className="sub">The meeting is added to your timesheet once its MOM points are in. Photos are saved with the meeting for reference.</p>
-        </div></section>
-        </div>
       </div>
     </>
   );

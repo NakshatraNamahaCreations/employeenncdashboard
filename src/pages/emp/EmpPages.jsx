@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { usePortal } from "../../auth/store";
-import { ROLES, TY, typesFor, metaTxt, roleInfo, rolesOf, hasRole } from "../../roles";
+import { ROLES, TY, typesFor, metaTxt, roleInfo, rolesOf, hasRole, initials } from "../../roles";
 import { api, fileUrl } from "../../api";
 import { FilePick } from "../../FilePick";
 import { toast } from "../../toast";
@@ -10,7 +10,7 @@ import Modal from "../../Modal";
 import PwInput from "../../PwInput";
 import DevDay from "./DevDay";
 import TodayPlan from "./TodayPlan";
-import { ArrowLeft, Plus, X, AlertTriangle, Send, Clock, ListChecks, CalendarClock, Briefcase } from "lucide-react";
+import { ArrowLeft, Plus, X, AlertTriangle, Send, Clock, ListChecks, CalendarClock, Briefcase, Mail, Phone, CalendarDays, LogIn, KeyRound, UserRound, ShieldCheck, Building2, CalendarCheck, Gauge, Pencil, StickyNote } from "lucide-react";
 import { DayPanel, TypeTiles, TodaySheet, Tips } from "./LogParts";
 import { TY_IC } from "./workIcons";
 import { today, T, fd, fdw, h1, pct, weekStart, monthStart, greet, parse, iso, DOW, ampm } from "../../util";
@@ -764,6 +764,24 @@ function hPeriod(k) {
 }
 const workdays = (a, b) => { let n = 0; const x = parse(a); while (iso(x) <= b) { if (x.getDay()) n++; x.setDate(x.getDate() + 1); } return Math.max(1, n); };
 
+function HistLi({ e, onEdit }) {
+  const Ic = TY_IC[e.type] || ListChecks;
+  return (
+    <div className="hs-it">
+      <span className="hs-ic"><Ic size={16} /></span>
+      <div className="hs-x">
+        <b>{e.title}</b>
+        <span className="hs-meta"><span className="hs-ty">{TY[e.type]?.l || (e.type === "adsreport" ? "Daily ads report" : e.type)}</span>{[e.refName, metaTxt(e)].filter(Boolean).join(" · ")}</span>
+        {e.url && <a className="url" href={e.url} target="_blank" rel="noopener noreferrer">{e.url.replace(/^https?:\/\//, "")}</a>}
+        {e.meta?.links?.length > 1 && <span className="lw-files">{e.meta.links.map(x => <a key={x.url} className="lw-file" href={x.url} target="_blank" rel="noopener noreferrer">{x.l} link</a>)}</span>}
+        {e.meta?.files?.length > 0 && <span className="lw-files">{e.meta.files.map(x => <a key={x.url} className="lw-file" href={fileUrl(x.url)} target="_blank" rel="noopener noreferrer">{x.name}</a>)}</span>}
+      </div>
+      <span className="hs-h">{h1(e.hrs)} h</span>
+      {onEdit ? <button type="button" className="hs-ed" onClick={() => onEdit(e)} title="Edit" aria-label={`Edit ${e.title}`}><Pencil size={14} /></button> : <span className="hs-ed-x" />}
+    </div>
+  );
+}
+
 export function MyHistory() {
   const P = usePortal();
   const [hp, setHp] = useState("week");
@@ -773,36 +791,65 @@ export function MyHistory() {
   const hrs = L.reduce((s, e) => s + (e.hrs || 0), 0), wd = workdays(a, b > today() ? today() : b);
   const sub = P.days.filter(d => d.date >= a && d.date <= b).length;
   const byT = {}; L.forEach(e => { byT[e.type] = (byT[e.type] || 0) + (e.meta?.count || 1); });
+  const T0 = Object.entries(byT).sort((x, y) => y[1] - x[1]), tMax = T0[0]?.[1] || 1;
   const dates = [...new Set(L.map(e => e.date))].sort().reverse();
+  const P4 = [["week", "This week"], ["lweek", "Last week"], ["month", "This month"], ["lmonth", "Last month"]];
+  const subPct = Math.min(100, Math.round((sub / wd) * 100));
   return (
     <>
-      <h2 className="t">My history<span>.</span></h2>
-      <p className="lead">Everything you logged, day by day.</p>
-      <div className="chips">{[["week", "This week"], ["lweek", "Last week"], ["month", "This month"], ["lmonth", "Last month"]].map(([k, l]) => (
-        <button key={k} type="button" className={`chip ${hp === k ? "on" : ""}`} onClick={() => setHp(k)}>{l}</button>
-      ))}</div>
-      <div className="kpis">
-        <div className="kpi"><span className="l">Hours</span><span className="v">{h1(hrs)}</span><span className="s">{h1(hrs / wd)} h a working day</span></div>
-        <div className="kpi"><span className="l">Items logged</span><span className="v">{L.length}</span></div>
-        <div className="kpi"><span className="l">Days submitted</span><span className="v">{sub} / {wd}</span><span className="s">{fd(a)} to {fd(b)}</span></div>
-        <div className="kpi"><span className="l">Breakdown</span><span className="s" style={{ display: "block", marginTop: 4 }}>
-          {Object.entries(byT).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${TY[k]?.l || k}: ${v}`).join(" · ") || "-"}</span></div>
+      <div className="hero">
+        <div className="hero-t">
+          <h2 className="t">My history<span>.</span></h2>
+          <p className="lead">Everything you logged, day by day · {fd(a)} to {fd(b)}</p>
+        </div>
+        <div className="hs-seg" role="tablist" aria-label="Period">{P4.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={hp === k} className={hp === k ? "on" : ""} onClick={() => setHp(k)}>{l}</button>
+        ))}</div>
       </div>
-      <section className="card">
-        {dates.length ? dates.map(d => {
-          const D = L.filter(e => e.date === d), r = P.days.find(x => x.date === d);
-          return (
-            <div key={d}>
-              <div className="li" style={{ background: "#FAFBFD", fontSize: 12, fontWeight: 600, color: "var(--mut)" }}>
-                <span className="x">{fdw(d)}</span><span>{h1(D.reduce((s, e) => s + (e.hrs || 0), 0))} h</span>
-                {r ? <span className="pill p-ok">Submitted {ampm(r.at)}</span> : d === today() ? <span className="pill p-amb">Open</span> : <span className="pill p-red">Not submitted</span>}
-              </div>
-              {D.map(e => <EntryLi key={e._id} e={e} onEdit={["bug", "meeting", "adsreport"].includes(e.type) ? null : setEditing} />)}
-              {r && (r.note || r.plan) && <div className="li"><div className="x sub">{r.note ? `Note: ${r.note}` : ""}{r.plan ? ` · Tomorrow: ${r.plan}` : ""}</div></div>}
-            </div>
-          );
-        }) : <div className="empty">Nothing logged in this period.</div>}
-      </section>
+
+      <div className="kpis">
+        <div className="kpi"><span className="ki k-blue"><Clock size={17} /></span><span className="l">Hours logged</span><span className="v">{h1(hrs)}</span><span className="s">in {wd} working day{wd === 1 ? "" : "s"}</span></div>
+        <div className="kpi"><span className="ki k-violet"><Gauge size={17} /></span><span className="l">Average a day</span><span className="v">{h1(hrs / wd)} <small style={{ fontSize: 14, color: "var(--mut)", fontWeight: 400 }}>h</small></span><span className="s">{hrs / wd >= 8 ? "On target" : "Target is 8 h"}</span></div>
+        <div className="kpi"><span className="ki k-amber"><ListChecks size={17} /></span><span className="l">Items logged</span><span className="v">{L.length}</span><span className="s">across {dates.length} day{dates.length === 1 ? "" : "s"}</span></div>
+        <div className="kpi"><span className="ki k-green"><CalendarCheck size={17} /></span><span className="l">Days submitted</span><span className="v">{sub} <small style={{ fontSize: 14, color: "var(--mut)", fontWeight: 400 }}>of {wd}</small></span>
+          <span className="hs-bar"><i style={{ width: `${subPct}%` }} /></span></div>
+      </div>
+
+      <div className="hs-grid">
+        <div className="hs-days">
+          {dates.length ? dates.map(d => {
+            const D = L.filter(e => e.date === d), r = P.days.find(x => x.date === d), dt = parse(d);
+            return (
+              <section key={d} className="card hs-day">
+                <header>
+                  <span className="hs-date"><b>{dt.getDate()}</b><small>{dt.toLocaleDateString("en-IN", { month: "short" })}</small></span>
+                  <span className="hs-dw"><b>{dt.toLocaleDateString("en-IN", { weekday: "long" })}</b><small>{D.length} item{D.length === 1 ? "" : "s"} · {h1(D.reduce((s, e) => s + (e.hrs || 0), 0))} h</small></span>
+                  {r ? <span className="pill p-ok">Submitted {ampm(r.at)}</span> : d === today() ? <span className="pill p-amb">Open</span> : <span className="pill p-red">Not submitted</span>}
+                </header>
+                {D.map(e => <HistLi key={e._id} e={e} onEdit={["bug", "meeting", "adsreport"].includes(e.type) ? null : setEditing} />)}
+                {r && (r.note || r.plan) && (
+                  <div className="hs-note"><StickyNote size={14} /><span>{r.note && <><b>Note:</b> {r.note}</>}{r.note && r.plan ? " · " : ""}{r.plan && <><b>Tomorrow:</b> {r.plan}</>}</span></div>
+                )}
+              </section>
+            );
+          }) : <section className="card"><div className="empty">Nothing logged in this period.</div></section>}
+        </div>
+
+        <aside className="card hs-side">
+          <h3>Work by type</h3>
+          {T0.length ? (
+            <div className="hs-types">{T0.map(([k, v]) => {
+              const Ic = TY_IC[k] || ListChecks;
+              return (
+                <div key={k} className="hs-t">
+                  <span className="hs-tl"><Ic size={14} />{TY[k]?.l || (k === "adsreport" ? "Daily ads report" : k)}</span><b>{v}</b>
+                  <span className="hs-bar"><i style={{ width: `${Math.max(6, (v / tMax) * 100)}%` }} /></span>
+                </div>
+              );
+            })}</div>
+          ) : <div className="empty" style={{ padding: "18px 0" }}>Nothing yet.</div>}
+        </aside>
+      </div>
       {editing && <EditEntry e={editing} onClose={() => setEditing(null)} />}
     </>
   );
@@ -821,23 +868,48 @@ export function Profile() {
     try { await api("/me/password", { method: "PUT", body: { current: d.cur, password: d.pw } }); toast("Password changed"); form.reset(); }
     catch (ex) { toast(ex.message); }
   };
+  const since = u.created ? fd(String(u.created).slice(0, 10)) : "";
+  const last = u.lastLogin ? new Date(u.lastLogin).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "-";
   return (
     <>
-      <h2 className="t">My profile<span>.</span></h2>
-      <p className="lead">{R.l} · {R.dept}{u.created ? ` · member since ${fd(String(u.created).slice(0, 10))}` : ""}</p>
-      <div className="card"><h3>Your details</h3>
-        <form className="pad" style={{ maxWidth: 560 }} onSubmit={save} key={u.name + u.phone}>
-          <div className="g2"><Inp name="name" label="Full name" required defaultValue={u.name} /><Inp name="phone" label="Mobile number" type="tel" required defaultValue={u.phone} /></div>
-          <div className="f"><label htmlFor="pr3">Work email</label><input id="pr3" type="email" value={u.email} disabled /></div>
-          <button className="btn p">Save details</button>
-        </form></div>
-      <div className="card"><h3>Change password</h3>
-        <form className="pad" style={{ maxWidth: 560 }} onSubmit={pw}>
-          <Inp name="cur" label="Current password" type="password" required />
-          <div className="g2"><Inp name="pw" label="New password" type="password" required minLength={8} /><Inp name="pw2" label="Confirm new password" type="password" required /></div>
-          <button className="btn p">Change password</button>
-        </form></div>
-      <div className="card"><h3>Sign-in activity</h3><div className="pad"><span className="sub">Last sign in: {u.lastLogin ? new Date(u.lastLogin).toLocaleString("en-IN") : "-"} · {u.logins || 0} sign ins in total</span></div></div>
+      <div className="pf-hero">
+        <div className="pf-band" style={{ "--rc": R.c }} />
+        <div className="pf-main">
+          <span className="pf-av" style={{ background: R.c }}>{initials(u.name)}</span>
+          <div className="pf-who">
+            <h2>{u.name}</h2>
+            <span className="pf-role"><span className="pf-chip" style={{ "--rc": R.c }}>{R.l}</span>{R.dept && <span className="pf-dept"><Building2 size={14} />{R.dept}</span>}</span>
+          </div>
+        </div>
+        <div className="pf-facts">
+          <div><Mail size={16} /><span><small>Work email</small><b title={u.email}>{u.email}</b></span></div>
+          <div><Phone size={16} /><span><small>Mobile</small><b>{u.phone || "-"}</b></span></div>
+          <div><CalendarDays size={16} /><span><small>Member since</small><b>{since || "-"}</b></span></div>
+          <div><LogIn size={16} /><span><small>Last sign in</small><b>{last}</b><em>{u.logins || 0} sign ins in total</em></span></div>
+        </div>
+      </div>
+
+      <div className="pf-grid">
+        <div className="card pf-card">
+          <div className="pf-h"><span className="pf-ic"><UserRound size={18} /></span><div><h3>Your details</h3><span className="sub">Your name and mobile number, as your team sees them.</span></div></div>
+          <form className="pad" onSubmit={save} key={u.name + u.phone}>
+            <Inp name="name" label="Full name" required defaultValue={u.name} />
+            <Inp name="phone" label="Mobile number" type="tel" required defaultValue={u.phone} />
+            <div className="f"><label htmlFor="pr3">Work email</label><input id="pr3" type="email" value={u.email} disabled /><span className="pf-note">Only an admin can change your work email.</span></div>
+            <button className="btn p">Save details</button>
+          </form>
+        </div>
+        <div className="card pf-card">
+          <div className="pf-h"><span className="pf-ic"><KeyRound size={18} /></span><div><h3>Change password</h3><span className="sub">Use at least 8 characters, with letters and numbers.</span></div></div>
+          <form className="pad" onSubmit={pw}>
+            <Inp name="cur" label="Current password" type="password" required />
+            <Inp name="pw" label="New password" type="password" required minLength={8} />
+            <Inp name="pw2" label="Confirm new password" type="password" required />
+            <button className="btn p">Change password</button>
+          </form>
+          <div className="pf-safe"><ShieldCheck size={15} />Keep your password to yourself. Do not share it with anyone.</div>
+        </div>
+      </div>
     </>
   );
 }
