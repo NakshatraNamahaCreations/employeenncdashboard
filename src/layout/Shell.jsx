@@ -55,10 +55,13 @@ function CheckInOut() {
       </span>
       {ask && (
         <Modal title="Good to see you" onClose={() => setAsk(false)}>
-          <p style={{ marginTop: 0 }}>You have not checked in today. Check in now to record your start time ({hm(new Date())}).</p>
-          <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn p" disabled={busy} onClick={() => go("in")}><LogIn size={15} /> Check in now</button>
+          <div className="ci-ask">
+            <span className="ci-ic"><LogIn size={22} /></span>
+            <p>You have not checked in today.<br /><span>Check in now to record your start time, <b>{hm(new Date())}</b>.</span></p>
+          </div>
+          <div className="ci-btns">
             <button type="button" className="btn" onClick={() => setAsk(false)}>Later</button>
+            <button type="button" className="btn p" disabled={busy} onClick={() => go("in")}><LogIn size={15} /> Check in now</button>
           </div>
         </Modal>
       )}
